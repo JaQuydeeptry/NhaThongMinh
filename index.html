@@ -8,47 +8,32 @@
     <style>
         body { font-family: 'Segoe UI', sans-serif; background-color: #f4f7f6; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
         .dashboard { background: white; padding: 30px; border-radius: 20px; box-shadow: 0 15px 35px rgba(0,0,0,0.1); width: 100%; max-width: 400px; text-align: center; }
-        h2 { color: #333; margin-bottom: 25px; font-weight: 700; letter-spacing: -0.5px; }
+        h2 { color: #333; margin-bottom: 5px; font-weight: 700; letter-spacing: -0.5px; }
+        .last-update { font-size: 13px; color: #888; margin-bottom: 25px; font-style: italic;}
         
-        /* Cards */
-        .card { display: flex; justify-content: space-between; align-items: center; padding: 20px; margin-bottom: 15px; border-radius: 15px; color: white; position: relative; overflow: hidden; }
+        /* Cards Style */
+        .card { display: flex; justify-content: space-between; align-items: center; padding: 25px; margin-bottom: 15px; border-radius: 15px; color: white; position: relative; overflow: hidden; transition: transform 0.2s; }
+        .card:hover { transform: translateY(-3px); }
         .temp { background: linear-gradient(135deg, #ff9966, #ff5e62); box-shadow: 0 8px 20px rgba(255, 94, 98, 0.4); }
         .hum { background: linear-gradient(135deg, #56ccf2, #2f80ed); box-shadow: 0 8px 20px rgba(47, 128, 237, 0.4); }
         
-        .icon { font-size: 36px; opacity: 0.8; }
+        .icon { font-size: 40px; opacity: 0.9; }
         .info { text-align: right; z-index: 2; }
-        .value { font-size: 36px; font-weight: bold; }
-        .unit { font-size: 20px; font-weight: normal; opacity: 0.8; }
-        .label { font-size: 14px; opacity: 0.9; margin-top: 5px; }
-
-        /* Control Switch */
-        .control-panel { background: #f8f9fa; border-radius: 15px; padding: 15px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #eee; }
-        .switch { position: relative; display: inline-block; width: 50px; height: 26px; }
-        .switch input { opacity: 0; width: 0; height: 0; }
-        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; transition: .4s; border-radius: 34px; }
-        .slider:before { position: absolute; content: ""; height: 20px; width: 20px; left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%; }
-        input:checked + .slider { background-color: #4CAF50; }
-        input:checked + .slider:before { transform: translateX(24px); }
-        .control-label { font-weight: 600; color: #555; display: flex; align-items: center; gap: 8px; }
+        .value { font-size: 42px; font-weight: bold; }
+        .unit { font-size: 22px; font-weight: normal; opacity: 0.9; }
+        .label { font-size: 15px; opacity: 0.95; margin-top: 5px; font-weight: 500; }
 
         /* Chart Container */
-        .chart-container { margin-top: 20px; height: 200px; }
+        .chart-container { margin-top: 25px; height: 220px; padding: 10px; background: #fff; border-radius: 10px; }
         .footer { font-size: 11px; color: #aaa; margin-top: 25px; border-top: 1px solid #eee; padding-top: 15px; }
     </style>
 </head>
 <body>
 
     <div class="dashboard">
-        <h2>🏡 Nhà Thông Minh</h2>
+        <h2>🏡 Theo Dõi Môi Trường</h2>
+        <div class="last-update">Cập nhật lúc: <span id="timeUpdate">--:--</span></div>
         
-        <div class="control-panel">
-            <div class="control-label">💡 Đèn / Quạt</div>
-            <label class="switch">
-                <input type="checkbox" id="ledToggle">
-                <span class="slider"></span>
-            </label>
-        </div>
-
         <div class="card temp">
             <div class="icon">🌡️</div>
             <div class="info">
@@ -74,17 +59,18 @@
         </div>
 
         <div class="footer">
-            Kết nối IoT qua Firebase Realtime Database
+            Kết nối IoT ESP8266 & Firebase
         </div>
     </div>
 
     <script type="module">
+        // Import Firebase SDK
         import { initializeApp } from "https://www.gstatic.com/firebasejs/9.0.0/firebase-app.js";
-        import { getDatabase, ref, onValue, set, query, limitToLast } from "https://www.gstatic.com/firebasejs/9.0.0/firebase-database.js";
+        import { getDatabase, ref, onValue, query, limitToLast } from "https://www.gstatic.com/firebasejs/9.0.0/firebase-database.js";
 
-        // --- CẤU HÌNH (Thay thế bằng config của bạn nếu cần) ---
+        // --- CẤU HÌNH ---
         const firebaseConfig = {
-            apiKey: "AIzaSyDcujC-9gLDyzgVyiwOUCHFYJ0LRO_zABc", // API Key của bạn
+            apiKey: "AIzaSyDcujC-9gLDyzgVyiwOUCHFYJ0LRO_zABc",
             authDomain: "esp8266-temp-6ca29.firebaseapp.com",
             databaseURL: "https://esp8266-temp-6ca29-default-rtdb.asia-southeast1.firebasedatabase.app",
             projectId: "esp8266-temp-6ca29",
@@ -99,6 +85,7 @@
         // 1. Xử lý hiển thị số liệu hiện tại
         const tempRef = ref(db, '/HienTai/NhietDo');
         const humRef = ref(db, '/HienTai/DoAm');
+        const timeRef = ref(db, '/HienTai/CapNhatCuoi'); 
 
         onValue(tempRef, (snapshot) => {
             const data = snapshot.val();
@@ -110,22 +97,13 @@
             document.getElementById('hum').innerText = (data !== null) ? data.toFixed(1) : "--";
         });
 
-        // 2. Xử lý nút điều khiển LED
-        const ledRef = ref(db, '/DieuKhien/LedStatus');
-        const toggleBtn = document.getElementById('ledToggle');
-
-        // Lắng nghe trạng thái từ Firebase để cập nhật nút gạt
-        onValue(ledRef, (snapshot) => {
-            const state = snapshot.val();
-            toggleBtn.checked = state;
+        // Cập nhật dòng chữ thời gian
+        onValue(timeRef, (snapshot) => {
+            const data = snapshot.val();
+            document.getElementById('timeUpdate').innerText = (data) ? data : "--:--";
         });
 
-        // Gửi lệnh khi bấm nút
-        toggleBtn.addEventListener('change', (e) => {
-            set(ledRef, e.target.checked);
-        });
-
-        // 3. Xử lý Biểu đồ (Chart.js)
+        // 2. Xử lý Biểu đồ (Chart.js)
         const ctx = document.getElementById('myChart').getContext('2d');
         const chart = new Chart(ctx, {
             type: 'line',
@@ -135,19 +113,32 @@
                     label: 'Nhiệt độ (°C)',
                     data: [],
                     borderColor: '#ff5e62',
+                    backgroundColor: 'rgba(255, 94, 98, 0.1)',
+                    borderWidth: 2,
                     tension: 0.4,
-                    fill: false
+                    fill: true,
+                    pointRadius: 0 // Ẩn điểm tròn để đường mượt mà
                 }]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: { legend: { display: false } },
-                scales: { x: { display: false } } // Ẩn trục X cho gọn
+                scales: { 
+                    x: { 
+                        display: true, // Hiển thị trục thời gian
+                        ticks: {
+                            maxTicksLimit: 5, // Chỉ hiện tối đa 5 mốc thời gian cho đỡ rối
+                            font: { size: 10 }
+                        },
+                        grid: { display: false }
+                    },
+                    y: { beginAtZero: false } 
+                }
             }
         });
 
-        // Lấy 20 điểm dữ liệu lịch sử gần nhất để vẽ
+        // Lấy 20 điểm dữ liệu lịch sử gần nhất
         const historyRef = query(ref(db, '/LichSuDo'), limitToLast(20));
         
         onValue(historyRef, (snapshot) => {
@@ -157,9 +148,20 @@
             const temps = [];
             const labels = [];
 
+            // Duyệt qua dữ liệu lịch sử
             Object.keys(data).forEach(key => {
-                temps.push(data[key].nhiet_do);
-                labels.push(new Date(data[key].timestamp).toLocaleTimeString());
+                const item = data[key];
+                
+                // Thêm dữ liệu nhiệt độ
+                temps.push(item.nhiet_do);
+                
+                // Xử lý chuỗi thời gian an toàn
+                let timeStr = item.thoi_gian || "";
+                // Nếu chuỗi thời gian có chứa giờ và ngày (cách nhau bởi khoảng trắng), chỉ lấy giờ
+                if(timeStr && timeStr.includes(" ")) {
+                    timeStr = timeStr.split(" ")[0]; 
+                }
+                labels.push(timeStr); 
             });
 
             // Cập nhật biểu đồ
