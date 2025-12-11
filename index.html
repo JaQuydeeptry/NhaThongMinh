@@ -23,6 +23,15 @@
         .unit { font-size: 22px; font-weight: normal; opacity: 0.9; }
         .label { font-size: 15px; opacity: 0.95; margin-top: 5px; font-weight: 500; }
 
+        /* --- MỚI: CSS CHO THANH CẢNH BÁO --- */
+        .status-container { margin: 20px 0; text-align: left; padding: 0 5px; }
+        .status-label { font-size: 14px; color: #666; margin-bottom: 8px; font-weight: 600; display: flex; justify-content: space-between;}
+        .progress-bar-bg { width: 100%; height: 12px; background-color: #eee; border-radius: 6px; overflow: hidden; position: relative;}
+        /* Màu gradient từ Xanh -> Vàng -> Đỏ */
+        .progress-bar-fill { height: 100%; background: linear-gradient(90deg, #4caf50, #ffeb3b, #f44336); transition: width 0.5s ease; width: 0%; }
+        
+        .alert-text { font-size: 15px; font-weight: bold; margin-top: 10px; text-align: center; min-height: 20px; transition: color 0.3s;}
+
         /* Chart Container */
         .chart-container { margin-top: 25px; height: 220px; padding: 10px; background: #fff; border-radius: 10px; }
         .footer { font-size: 11px; color: #aaa; margin-top: 25px; border-top: 1px solid #eee; padding-top: 15px; }
@@ -31,7 +40,7 @@
 <body>
 
     <div class="dashboard">
-        <h2>🏡 Theo Dõi Môi Trường</h2>
+        <h2>🏡 Theo Dõi Nhiệt Độ Phòng</h2>
         <div class="last-update">Cập nhật lúc: <span id="timeUpdate">--:--</span></div>
         
         <div class="card temp">
@@ -54,6 +63,16 @@
             </div>
         </div>
         
+        <div class="status-container">
+            <div class="status-label">
+                <span>Mức độ an toàn</span>
+                <span id="status-percent">0%</span>
+            </div>
+            <div class="progress-bar-bg">
+                <div id="temp-bar" class="progress-bar-fill" style="width: 0%;"></div>
+            </div>
+            <p id="alert-msg" class="alert-text">Đang tải dữ liệu...</p>
+        </div>
         <div class="chart-container">
             <canvas id="myChart"></canvas>
         </div>
@@ -87,9 +106,44 @@
         const humRef = ref(db, '/HienTai/DoAm');
         const timeRef = ref(db, '/HienTai/CapNhatCuoi'); 
 
+        // --- SỬA ĐỔI: LOGIC CẢNH BÁO TRONG PHẦN NHIỆT ĐỘ ---
         onValue(tempRef, (snapshot) => {
             const data = snapshot.val();
-            document.getElementById('temp').innerText = (data !== null) ? data.toFixed(1) : "--";
+            const tempDisplay = document.getElementById('temp');
+            const tempBar = document.getElementById('temp-bar');
+            const alertMsg = document.getElementById('alert-msg');
+            const statusPercent = document.getElementById('status-percent');
+
+            if (data !== null) {
+                // Hiển thị số
+                tempDisplay.innerText = data.toFixed(1);
+                
+                // --- Xử lý thanh hiển thị ---
+                // Giả sử thang đo max là 50 độ C
+                let percent = (data / 50) * 100;
+                if(percent > 100) percent = 100;
+                if(percent < 0) percent = 0;
+                
+                tempBar.style.width = percent + "%";
+                // statusPercent.innerText = Math.round(percent) + "% (Thang nhiệt)";
+
+                // --- Xử lý cảnh báo màu sắc và chữ ---
+                if (data < 20) {
+                    alertMsg.innerText = "❄️ Nhiệt độ thấp - Hơi lạnh";
+                    alertMsg.style.color = "#2196F3"; // Xanh dương
+                } else if (data >= 20 && data <= 32) {
+                    alertMsg.innerText = "✅ Nhiệt độ ổn định - An toàn";
+                    alertMsg.style.color = "#4CAF50"; // Xanh lá
+                } else {
+                    alertMsg.innerText = "🔥 CẢNH BÁO: NHIỆT ĐỘ QUÁ CAO!";
+                    alertMsg.style.color = "#F44336"; // Đỏ
+                    
+                    // Rung điện thoại nếu hỗ trợ (chỉ trên mobile)
+                    if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+                }
+            } else {
+                tempDisplay.innerText = "--";
+            }
         });
 
         onValue(humRef, (snapshot) => {
@@ -103,7 +157,7 @@
             document.getElementById('timeUpdate').innerText = (data) ? data : "--:--";
         });
 
-        // 2. Xử lý Biểu đồ (Chart.js)
+        // 2. Xử lý Biểu đồ (Chart.js) - GIỮ NGUYÊN
         const ctx = document.getElementById('myChart').getContext('2d');
         const chart = new Chart(ctx, {
             type: 'line',
@@ -126,9 +180,9 @@
                 plugins: { legend: { display: false } },
                 scales: { 
                     x: { 
-                        display: true, // Hiển thị trục thời gian
+                        display: true, 
                         ticks: {
-                            maxTicksLimit: 5, // Chỉ hiện tối đa 5 mốc thời gian cho đỡ rối
+                            maxTicksLimit: 5, 
                             font: { size: 10 }
                         },
                         grid: { display: false }
@@ -157,7 +211,6 @@
                 
                 // Xử lý chuỗi thời gian an toàn
                 let timeStr = item.thoi_gian || "";
-                // Nếu chuỗi thời gian có chứa giờ và ngày (cách nhau bởi khoảng trắng), chỉ lấy giờ
                 if(timeStr && timeStr.includes(" ")) {
                     timeStr = timeStr.split(" ")[0]; 
                 }
